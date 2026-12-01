@@ -8831,6 +8831,7 @@ static const ALIGN_ASSET(2) char gPlayerAnim_link_remake_sprint[] = dgPlayerAnim
 f32 gRemakeSprintBlend = 0.0f; // 0 = run, 1 = sprint (eased); also read by SpeedModifiers.cpp
 static f32 sRemakeSprintLinear = 0.0f;
 extern u8 gWalkSpeedToggle;
+u8 RemakeSprint_HasAnim(void); // SpeedModifiers.cpp
 
 static s32 RemakeSprint_Wanted(Player* this, PlayState* play) {
     f32 value = CVarGetFloat(CVAR_CHEAT("SpeedModifier.Value"), 1.0f);
@@ -8859,7 +8860,7 @@ static void RemakeSprint_UpdateBlend(Player* this, PlayState* play) {
 static f32 RemakeSprint_Weight(Player* this, f32 runAmount) {
     f32 w;
 
-    if (gRemakeSprintBlend <= 0.0f || !ResourceMgr_FileExists(dgPlayerAnim_link_remake_sprint) ||
+    if (gRemakeSprintBlend <= 0.0f || !RemakeSprint_HasAnim() ||
         func_80833438(this) != GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType)) {
         return 0.0f;
     }

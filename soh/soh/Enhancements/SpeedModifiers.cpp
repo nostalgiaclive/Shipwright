@@ -1,4 +1,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include <spdlog/spdlog.h>
+#include <ship/Context.h>
+#include <ship/resource/archive/Archive.h>
 
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -18,6 +21,21 @@ extern f32 gRemakeSprintBlend; // z_player.c (Remake Sprint)
 
 #define CVAR_SPEED_MODIFIER_VALUE_NAME CVAR_CHEAT("SpeedModifier.Value")
 #define CVAR_SPEED_MODIFIER_JUMP_TOGGLE CVAR_CHEAT("SpeedModifier.DoesntChangeJump")
+
+// Remake Sprint: true when "Remake Sprint.o2r" (or any mod with the sprint animation) is loaded.
+// Asks the archive manager directly, because the extension cache is built before mods are mounted.
+extern "C" u8 RemakeSprint_HasAnim() {
+    static int sLogged = 0;
+    auto ctx = Ship::Context::GetRawInstance();
+    bool has = ctx != nullptr && ctx->GetResourceManager() != nullptr &&
+               ctx->GetResourceManager()->GetArchiveManager()->HasFile(
+                   "objects/gameplay_keep/gPlayerAnim_link_remake_sprint");
+    if (sLogged != (has ? 1 : 2)) {
+        sLogged = has ? 1 : 2;
+        SPDLOG_INFO("[RemakeSprint] sprint animation {}", has ? "found" : "NOT found (is Remake Sprint.o2r in mods?)");
+    }
+    return has;
+}
 
 static f32 GetSpeedModifierFactor(bool inputAvailable) {
     f32 value = CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f);
