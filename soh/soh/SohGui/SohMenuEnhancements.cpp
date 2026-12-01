@@ -2126,6 +2126,54 @@ void SohMenu::AddMenuEnhancements() {
             "Set the Beta Quest world to explore. *WARNING*: Changing this will reset your game!\n"
             "Ctrl+Click to type in a value."));
 
+    // Remake Mods (Remake Sprint + Center Camera)
+    path.sidebarName = "Remake Mods";
+    AddSidebarEntry("Enhancements", path.sidebarName, 3);
+    path.column = SECTION_COLUMN_1;
+    AddWidget(path, "Remake Sprint", WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, "Sprint Animation", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeSprint.Animation"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "While the Speed Modifier (Cheats) is active above 100%, Link's run eases into the Switch 2 remake's "
+            "sprint animation.\n\nNeeds \"Remake Sprint.o2r\" in the mods folder."));
+    AddWidget(path, "Ease Speed In/Out", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeSprint.EaseSpeed"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "Speed Modifier speed-ups ease in and out instead of switching instantly."));
+    AddWidget(path, "Keep Sprint Cycle Time", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeSprint.LockCycle"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "The sprint animation plays at its own speed instead of speeding up with Link's speed."));
+    AddWidget(path, "Young Link Sprints Too", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeSprint.YoungLink"))
+        .Options(CheckboxOptions().DefaultValue(true));
+    AddWidget(path, "Ease Time: %.2f s", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ENHANCEMENT("RemakeSprint.EaseTime"))
+        .Options(FloatSliderOptions().Format("%.2f").Min(0.05f).Max(1.0f).DefaultValue(0.3f).Tooltip(
+            "How long run <-> sprint takes (speed and animation)."));
+    AddWidget(path, "Sprint Cycle Time: %.2f s", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ENHANCEMENT("RemakeSprint.CycleTime"))
+        .Options(FloatSliderOptions().Format("%.2f").Min(0.2f).Max(1.0f).DefaultValue(0.4f).Tooltip(
+            "Time for one full sprint cycle (two steps). The remake's is 0.40."));
+
+    path.column = SECTION_COLUMN_2;
+    AddWidget(path, "Center Camera", WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, "Center Camera", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("CenterCamera.Enabled"))
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "Press the button to swing the camera back behind Link (eases, never snaps).\n\n"
+            "Works with Free Look (Settings > Controls)."));
+    AddWidget(path, "Center Camera Button:", WIDGET_CVAR_BTN_SELECTOR)
+        .CVar(CVAR_ENHANCEMENT("CenterCamera.Btn"))
+        .Options(BtnSelectorOptions().DefaultValue(BTN_CUSTOM_MODIFIER2).Tooltip("Button combo that centers the camera."));
+    AddWidget(path, "Swing Time: %.2f s", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ENHANCEMENT("CenterCamera.SwingTime"))
+        .Options(FloatSliderOptions().Format("%.2f").Min(0.05f).Max(1.0f).DefaultValue(0.25f));
+    AddWidget(path, "Camera Tilt: %.0f deg", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ENHANCEMENT("CenterCamera.Tilt"))
+        .Options(FloatSliderOptions().Format("%.0f").Min(-30.0f).Max(40.0f).DefaultValue(10.0f).Tooltip(
+            "Camera height after centering. If it looks the wrong way, flip the sign."));
+
     // Cosmetics Editor
     path.sidebarName = "Cosmetics Editor";
     AddSidebarEntry("Enhancements", path.sidebarName, 1);

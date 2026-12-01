@@ -8814,18 +8814,17 @@ void func_80841CC4(Player* this, s32 arg1, PlayState* play) {
 
 // ============================================================================
 // Remake Sprint
-// While SoH's Speed Modifier is active (Enhancements > Cheats > Speed Modifier,
-// multiplier above 100%), Link's full-speed run eases into the Switch 2 remake's
-// sprint animation. The animation itself lives in "Remake Sprint.o2r" (mods
-// folder). Without that file, nothing changes.
-// -- Settings: --
-// How long the run <-> sprint ease takes, in seconds (speed and animation)
-#define SPRINT_EASE_TIME 0.3f
-// Time for one full sprint cycle (two steps), in seconds (remake = 0.4)
-#define SPRINT_CYCLE_TIME 0.4f
-// Let Young Link use the sprint animation too (1 = yes, 0 = no)
-#define SPRINT_CHILD 1
+// While SoH's Speed Modifier is active (multiplier above 100%), Link's full-speed
+// run eases into the Switch 2 remake's sprint animation. The animation lives in
+// "Remake Sprint.o2r" (mods folder). Without that file, the animation part is off.
+// Settings: Esc menu > Enhancements > Remake Mods (CVars below).
 // ============================================================================
+#define CVAR_RS(name) CVAR_ENHANCEMENT("RemakeSprint." name)
+#define SPRINT_ANIM_ON (CVarGetInteger(CVAR_RS("Animation"), 1) != 0)
+#define SPRINT_LOCK_CYCLE (CVarGetInteger(CVAR_RS("LockCycle"), 1) != 0)
+#define SPRINT_EASE_TIME CVarGetFloat(CVAR_RS("EaseTime"), 0.3f)
+#define SPRINT_CYCLE_TIME CVarGetFloat(CVAR_RS("CycleTime"), 0.4f)
+#define SPRINT_CHILD (CVarGetInteger(CVAR_RS("YoungLink"), 1) != 0)
 #define dgPlayerAnim_link_remake_sprint "__OTR__objects/gameplay_keep/gPlayerAnim_link_remake_sprint"
 static const ALIGN_ASSET(2) char gPlayerAnim_link_remake_sprint[] = dgPlayerAnim_link_remake_sprint;
 f32 gRemakeSprintBlend = 0.0f; // 0 = run, 1 = sprint (eased); also read by SpeedModifiers.cpp
@@ -8848,7 +8847,8 @@ static s32 RemakeSprint_Wanted(Player* this, PlayState* play) {
 }
 
 static void RemakeSprint_UpdateBlend(Player* this, PlayState* play) {
-    f32 step = (R_UPDATE_RATE / 60.0f) / SPRINT_EASE_TIME;
+    f32 easeTime = MAX(SPRINT_EASE_TIME, 0.01f);
+    f32 step = (R_UPDATE_RATE / 60.0f) / easeTime;
     f32 t;
 
     Math_StepToF(&sRemakeSprintLinear, RemakeSprint_Wanted(this, play) ? 1.0f : 0.0f, step);
@@ -8860,7 +8860,7 @@ static void RemakeSprint_UpdateBlend(Player* this, PlayState* play) {
 static f32 RemakeSprint_Weight(Player* this, f32 runAmount) {
     f32 w;
 
-    if (gRemakeSprintBlend <= 0.0f || !RemakeSprint_HasAnim() ||
+    if (gRemakeSprintBlend <= 0.0f || !SPRINT_ANIM_ON || !RemakeSprint_HasAnim() ||
         func_80833438(this) != GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType)) {
         return 0.0f;
     }
@@ -8903,10 +8903,10 @@ void func_80841EE4(Player* this, PlayState* play) {
             } else {
                 f32 runRate = 1.2f + ((REG(38) / 1000.0f) * temp2);
                 // Remake Sprint: play the sprint at its own cycle time, not faster with speed
-                f32 sprintRate = 29.0f / (30.0f * SPRINT_CYCLE_TIME);
+                f32 sprintRate = 29.0f / (30.0f * MAX(SPRINT_CYCLE_TIME, 0.05f));
 
                 temp1 = 1.0f;
-                func_8084029C(this, runRate + (sprintRate - runRate) * sprintWeight);
+                func_8084029C(this, SPRINT_LOCK_CYCLE ? runRate + (sprintRate - runRate) * sprintWeight : runRate);
             }
 
             func_80841CC4(this, 1, play);

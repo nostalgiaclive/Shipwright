@@ -61,7 +61,7 @@ static f32 GetSpeedModifierFactor(bool inputAvailable) {
 // Remake Sprint: speed-ups ease in/out with the sprint animation instead of switching instantly.
 static f32 GetEasedRunFactor() {
     f32 value = CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f);
-    if (value > 1.0f) {
+    if (value > 1.0f && CVarGetInteger(CVAR_ENHANCEMENT("RemakeSprint.EaseSpeed"), 1)) {
         return 1.0f + (value - 1.0f) * gRemakeSprintBlend;
     }
     return GetSpeedModifierFactor(true);

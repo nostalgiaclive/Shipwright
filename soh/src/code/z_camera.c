@@ -10,6 +10,7 @@
 #include "soh/Enhancements/controls/Mouse.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/savestate_serialize.h"
+#include "soh/OTRGlobals.h"
 
 s16 Camera_ChangeSettingFlags(Camera* camera, s16 setting, s16 flags);
 s32 Camera_RequestModeImpl(Camera* camera, s16 requestedMode, u8 forceModeChange);
@@ -1443,6 +1444,62 @@ s32 SetCameraManual(Camera* camera) {
     return 0;
 }
 
+// ============================================================================
+// Center Camera (Free Look only)
+// Press the button to swing the camera back behind Link, easing out (never snaps).
+// Settings: Esc menu > Enhancements > Remake Mods.
+// ============================================================================
+#define CVAR_CC(name) CVAR_ENHANCEMENT("CenterCamera." name)
+static s32 sCenterCamStep = 0;  // current step of the swing (0 = idle)
+static s32 sCenterCamSteps = 0; // total steps in the swing
+
+static f32 CenterCamera_EaseOut(f32 t) {
+    return 1.0f - (1.0f - t) * (1.0f - t);
+}
+
+static void CenterCamera_Update(Camera* camera, f32 stickX, f32 stickY) {
+    Input* input = &camera->play->state.input[0];
+    s32 mask = CVarGetInteger(CVAR_CC("Btn"), BTN_CUSTOM_MODIFIER2);
+    Player* player = camera->player;
+
+    if (!CVarGetInteger(CVAR_CC("Enabled"), 1) || player == NULL) {
+        sCenterCamStep = 0;
+        return;
+    }
+    // Start a swing when the button combo is pressed
+    if (mask != 0 && CHECK_BTN_ALL(input->cur.button, mask) && CHECK_BTN_ANY(input->press.button, mask)) {
+        f32 swingTime = MAX(CVarGetFloat(CVAR_CC("SwingTime"), 0.25f), 0.05f);
+        sCenterCamSteps = MAX(1, (s32)(swingTime * 20.0f + 0.5f));
+        sCenterCamStep = 1;
+    }
+    if (sCenterCamStep == 0) {
+        return;
+    }
+    // Moving the camera yourself cancels the swing
+    if (stickX != 0.0f || stickY != 0.0f) {
+        sCenterCamStep = 0;
+        return;
+    }
+    {
+        f32 t = (f32)sCenterCamStep / sCenterCamSteps;
+        f32 tPrev = (f32)(sCenterCamStep - 1) / sCenterCamSteps;
+        f32 e = CenterCamera_EaseOut(t);
+        f32 ePrev = CenterCamera_EaseOut(tPrev);
+        f32 fraction = (1.0f - ePrev) > 0.0001f ? (e - ePrev) / (1.0f - ePrev) : 1.0f;
+        // Camera yaw points from Link to the camera, so "behind" = facing + 180 degrees
+        s16 targetYaw = player->actor.shape.rot.y + 0x8000;
+        s16 targetPitch = DEGF_TO_BINANG(CVarGetFloat(CVAR_CC("Tilt"), 10.0f));
+        s16 yawDiff = (s16)(targetYaw - (s16)camera->play->camX);
+        s16 pitchDiff = (s16)(targetPitch - (s16)camera->play->camY);
+
+        camera->play->camX += yawDiff * fraction;
+        camera->play->camY += pitchDiff * fraction;
+    }
+    if (++sCenterCamStep > sCenterCamSteps) {
+        sCenterCamStep = 0;
+    }
+}
+
 s32 Camera_Free(Camera* camera) {
     Vec3f* eye = &camera->eye;
     Vec3f* at = &camera->at;
@@ -1522,6 +1579,8 @@ s32 Camera_Free(Camera* camera) {
 
     camera->play->camX += newCamX * (invertXAxis ? -1 : 1);
     camera->play->camY += newCamY * (CVarGetInteger(CVAR_SETTING("FreeLook.InvertYAxis"), 1) ? 1 : -1);
+
+    CenterCamera_Update(camera, newCamX, newCamY); // Center Camera mod
 
     if (camera->play->camY > 0x32A4) {
         camera->play->camY = 0x32A4;
