@@ -13,6 +13,7 @@ extern "C" {
 extern PlayState* gPlayState;
 extern void func_8083DF68(Player* player, f32 arg1, s16 arg2);
 extern void func_8083DDC8(Player* player, PlayState* play);
+extern f32 gRemakeSprintBlend; // z_player.c (Remake Sprint)
 }
 
 #define CVAR_SPEED_MODIFIER_VALUE_NAME CVAR_CHEAT("SpeedModifier.Value")
@@ -37,6 +38,15 @@ static f32 GetSpeedModifierFactor(bool inputAvailable) {
     }
 
     return 1.0f;
+}
+
+// Remake Sprint: speed-ups ease in/out with the sprint animation instead of switching instantly.
+static f32 GetEasedRunFactor() {
+    f32 value = CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f);
+    if (value > 1.0f) {
+        return 1.0f + (value - 1.0f) * gRemakeSprintBlend;
+    }
+    return GetSpeedModifierFactor(true);
 }
 
 static f32 GetSpeedModifierJumpFactor() {
@@ -86,7 +96,7 @@ static void RegisterSpeedModifiers() {
         f32* speedTarget = va_arg(args, f32*);
         s16* yawTarget = va_arg(args, s16*);
 
-        *speedTarget *= Ship_GetBunnyHoodRunFactor(player) * GetSpeedModifierFactor(true);
+        *speedTarget *= Ship_GetBunnyHoodRunFactor(player) * GetEasedRunFactor();
 
         func_8083DF68(player, *speedTarget, *yawTarget);
         func_8083DDC8(player, gPlayState);

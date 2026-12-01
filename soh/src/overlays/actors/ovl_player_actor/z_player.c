@@ -31,6 +31,7 @@
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
+#include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/savestate_serialize.h"
 
 #include <string.h>
@@ -8810,6 +8811,62 @@ void func_80841CC4(Player* this, s32 arg1, PlayState* play) {
     }
 }
 
+
+// ============================================================================
+// Remake Sprint
+// While SoH's Speed Modifier is active (Enhancements > Cheats > Speed Modifier,
+// multiplier above 100%), Link's full-speed run eases into the Switch 2 remake's
+// sprint animation. The animation itself lives in "Remake Sprint.o2r" (mods
+// folder). Without that file, nothing changes.
+// -- Settings: --
+// How long the run <-> sprint ease takes, in seconds (speed and animation)
+#define SPRINT_EASE_TIME 0.3f
+// Time for one full sprint cycle (two steps), in seconds (remake = 0.4)
+#define SPRINT_CYCLE_TIME 0.4f
+// Let Young Link use the sprint animation too (1 = yes, 0 = no)
+#define SPRINT_CHILD 1
+// ============================================================================
+#define dgPlayerAnim_link_remake_sprint "__OTR__objects/gameplay_keep/gPlayerAnim_link_remake_sprint"
+static const ALIGN_ASSET(2) char gPlayerAnim_link_remake_sprint[] = dgPlayerAnim_link_remake_sprint;
+f32 gRemakeSprintBlend = 0.0f; // 0 = run, 1 = sprint (eased); also read by SpeedModifiers.cpp
+static f32 sRemakeSprintLinear = 0.0f;
+extern u8 gWalkSpeedToggle;
+
+static s32 RemakeSprint_Wanted(Player* this, PlayState* play) {
+    f32 value = CVarGetFloat(CVAR_CHEAT("SpeedModifier.Value"), 1.0f);
+    s32 mask;
+
+    if (value <= 1.0f || (!SPRINT_CHILD && !LINK_IS_ADULT)) {
+        return false;
+    }
+    if (CVarGetInteger(CVAR_CHEAT("SpeedModifier.SpeedToggle"), 0)) {
+        return gWalkSpeedToggle;
+    }
+    mask = CVarGetInteger(CVAR_CHEAT("SpeedModifier.Btn"), BTN_CUSTOM_MODIFIER1);
+    return (mask != 0) && CHECK_BTN_ALL(play->state.input[0].cur.button, mask);
+}
+
+static void RemakeSprint_UpdateBlend(Player* this, PlayState* play) {
+    f32 step = (R_UPDATE_RATE / 60.0f) / SPRINT_EASE_TIME;
+    f32 t;
+
+    Math_StepToF(&sRemakeSprintLinear, RemakeSprint_Wanted(this, play) ? 1.0f : 0.0f, step);
+    t = sRemakeSprintLinear;
+    gRemakeSprintBlend = t * t * (3.0f - 2.0f * t); // smoothstep ease in/out
+}
+
+// How much of the sprint animation to show (0..1). runAmount = vanilla run blend before clamping.
+static f32 RemakeSprint_Weight(Player* this, f32 runAmount) {
+    f32 w;
+
+    if (gRemakeSprintBlend <= 0.0f || !ResourceMgr_FileExists(dgPlayerAnim_link_remake_sprint) ||
+        func_80833438(this) != GET_PLAYER_ANIM(PLAYER_ANIMGROUP_run, this->modelAnimType)) {
+        return 0.0f;
+    }
+    w = CLAMP(runAmount - 1.0f, 0.0f, 1.0f);
+    return gRemakeSprintBlend * w;
+}
+
 void func_80841EE4(Player* this, PlayState* play) {
     f32 temp1;
     f32 temp2;
@@ -8836,17 +8893,31 @@ void func_80841EE4(Player* this, PlayState* play) {
 
             func_80841CC4(this, 0, play);
         } else {
+            f32 sprintWeight;
+
             temp1 = (REG(37) / 1000.0f) * temp2;
+            sprintWeight = RemakeSprint_Weight(this, temp1);
             if (temp1 < 1.0f) {
                 func_8084029C(this, (REG(35) / 1000.0f) + ((REG(36) / 1000.0f) * this->linearVelocity));
             } else {
+                f32 runRate = 1.2f + ((REG(38) / 1000.0f) * temp2);
+                // Remake Sprint: play the sprint at its own cycle time, not faster with speed
+                f32 sprintRate = 29.0f / (30.0f * SPRINT_CYCLE_TIME);
+
                 temp1 = 1.0f;
-                func_8084029C(this, 1.2f + ((REG(38) / 1000.0f) * temp2));
+                func_8084029C(this, runRate + (sprintRate - runRate) * sprintWeight);
             }
 
             func_80841CC4(this, 1, play);
 
             LinkAnimation_LoadToJoint(play, &this->skelAnime, func_80833438(this), this->unk_868 * (20.0f / 29.0f));
+
+            // Remake Sprint: blend the sprint animation over the run (only at full run, so the walk blend is unused)
+            if (sprintWeight > 0.0f) {
+                LinkAnimation_LoadToMorph(play, &this->skelAnime, (LinkAnimationHeader*)gPlayerAnim_link_remake_sprint,
+                                          this->unk_868 * (20.0f / 29.0f));
+                LinkAnimation_InterpJointMorph(play, &this->skelAnime, sprintWeight);
+            }
         }
     }
 
@@ -12246,6 +12317,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
             }
         }
 
+        RemakeSprint_UpdateBlend(this, play); // Remake Sprint: ease run <-> sprint
         Player_UpdateCommon(this, play, &input);
     }
 
